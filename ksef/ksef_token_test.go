@@ -21,6 +21,27 @@ func tokenTestRequest() api.TokensRev2PostReq {
 	}
 }
 
+func TestGetKsefTokenLimits(t *testing.T) {
+	for _, remaining := range []int32{0, 7} {
+		client := newTestClient(t, func(r *http.Request) (*http.Response, error) {
+			if r.Method != http.MethodGet || r.URL.RequestURI() != "/v2/tokens/limits" {
+				t.Fatalf("request = %s %s", r.Method, r.URL)
+			}
+			if r.Header.Get("Authorization") != "Bearer test-token" {
+				t.Fatal("missing bearer token")
+			}
+			return testJSONResponse(http.StatusOK, "application/json", fmt.Sprintf(`{"limit":10,"remaining":%d}`, remaining)), nil
+		})
+		limits, err := client.GetKsefTokenLimits(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if limits.Limit != 10 || limits.Remaining != remaining {
+			t.Fatalf("limits = %+v, want limit 10 and remaining %d", limits, remaining)
+		}
+	}
+}
+
 func tokenStatusJSON(code, rawCode string) string {
 	return fmt.Sprintf(`{
 		"referenceNumber":%q,

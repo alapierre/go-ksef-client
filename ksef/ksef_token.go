@@ -19,6 +19,26 @@ type GeneratedKsefToken struct {
 	ExpiryDate *time.Time
 }
 
+// GetKsefTokenLimits returns the total and remaining token capacity for the current context.
+func (c *Client) GetKsefTokenLimits(ctx context.Context) (*api.TokenLimitsResponse, error) {
+	result, _, err := c.GetKsefTokenLimitsWithMetadata(ctx)
+	return result, err
+}
+
+// GetKsefTokenLimitsWithMetadata is GetKsefTokenLimits with successful response headers.
+func (c *Client) GetKsefTokenLimitsWithMetadata(ctx context.Context) (*api.TokenLimitsResponse, ResponseMetadata, error) {
+	res, err := c.raw.TokensLimitsGet(ctx)
+	if err != nil {
+		return nil, ResponseMetadata{}, err
+	}
+	switch v := res.(type) {
+	case *api.TokenLimitsResponseHeaders:
+		return &v.Response, responseMetadata(v), nil
+	default:
+		return nil, ResponseMetadata{}, responseAPIError(v, http.StatusBadRequest)
+	}
+}
+
 // ParseKsefTokenExpiryDate reads the exp-YYYYMMDD field from a KSeF token.
 // It returns the calendar day at midnight UTC and true when the field is valid.
 // It can also be used on tokens received from the legacy generation endpoint.

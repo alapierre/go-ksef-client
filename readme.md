@@ -18,6 +18,7 @@ The client provides high-level operations for authentication, invoice submission
 ## Supported features
 
 - **Authentication** — KSeF Token and XAdES authentication, including KSeF certificates, qualified electronic signatures and qualified electronic seals through `github.com/alapierre/godss`; waiting for authentication to complete, redeeming and refreshing tokens, and closing authentication sessions.
+- **KSeF certificate issuance** — request and retrieve an Authentication or Offline certificate with a local key. See [Obtaining a KSeF certificate](#obtaining-a-ksef-certificate).
 - **Multi-NIP token management** — a concurrent token cache, automatic token refresh and reauthentication, loading persisted tokens with `SeedTokens`, and callbacks for persisting token updates. See [TokenProvider](#tokenprovider-multi-nip-token-cache).
 - **KSeF token issuance and approval** — generate a token with a validity period, read its status and approve it in an authorized session. See [Managing KSeF tokens](#managing-ksef-tokens).
 - **Response header listeners** — log KSeF system warnings or observe other headers across SDK calls. See [Logging KSeF system warnings](#logging-ksef-system-warnings).
@@ -28,6 +29,7 @@ The client provides high-level operations for authentication, invoice submission
 - **Invoice search and download** — querying invoice metadata with filters and pagination, and downloading invoice XML by its KSeF number. See [Querying and downloading invoices](#querying-and-downloading-invoices).
 - **Invoice export** — starting asynchronous exports, checking their status, and downloading, decrypting and joining package parts into a ZIP stream, with size and hash verification. Exports can include invoice metadata only. See [Exporting invoices as ZIP](#exporting-invoices-as-zip).
 - **Collective identifiers** — generating identifiers, retrieving their invoices, finding identifiers by KSeF number, and searching identifiers with filters and pagination. Invoice entries support optional payment amounts, currencies and descriptions. See [Collective identifiers](#collective-identifiers).
+- **Internal identifiers** — create, rename and list subunits in a NIP context. See [Managing internal identifiers](#managing-internal-identifiers).
 - **QR verification links** — generating invoice and certificate verification links for QR codes, including signing certificate verification links.
 
 Other areas of the KSeF API may be added gradually based on demand and real-world usage.
@@ -128,6 +130,13 @@ httpClient.Transport = ksef.ObserveResponseHeader(httpClient.Transport, "Retry-A
 
 ## Backward compatibility after the OpenAPI update
 
+With OpenAPI 2.11.0, callers of the generated `CertificatesEnrollmentsDataGet` method
+must pass a second argument. Use `api.CertificatesEnrollmentsDataGetParams{}` for
+the previous behavior. To scope the CSR data to a context, set `ContextIdentifierType`
+and `ContextIdentifierValue`. The response can now include `OrganizationalUnitName`.
+Certificate queries also accept the two context filters, and certificate list entries
+can include their `ContextIdentifier`.
+
 **The update that adds collective identifiers is not fully source-compatible with the previous generated client.** The four new collective identifier methods are additive, but the accompanying OpenAPI and ogen update changes existing models in `ksef/api`.
 
 Existing high-level method signatures in `Client`, `AuthFacade` and `TokenProvider` have been retained. However, these methods expose generated models, so application code using their fields, constructors or return values may still require changes. [ksef/api/compat.go](ksef/api/compat.go) preserves selected names such as `TokenInfo`, `FormCode`, `EncryptionInfo` and `InvoiceQueryFilters`; it is not a complete compatibility layer for the previous `api` package.
@@ -222,7 +231,51 @@ ctx = ksef.Context(ctx, "")
 
 Use ctx for all API calls that require NIP
 
+## Obtaining a KSeF certificate
+
+Use an authenticated client whose session permits certificate enrollment, for example
+a session opened with XAdES. `GenerateCertificate` fetches the subject from KSeF,
+signs a PKCS#10 request locally, submits it, polls its status and downloads the issued
+certificate. The default key is ECDSA P-256. To use a key you have already persisted,
+pass a P-256 or RSA-2048 `crypto.Signer` in `PrivateKey`.
+
+```go
+ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+defer cancel()
+
+issued, err := client.GenerateCertificate(ctx, ksef.CertificateOptions{
+    Name: "Offline invoicing",
+    Type: api.KsefCertificateTypeOffline,
+})
+if err != nil {
+    // A non-nil result holds the local key and any identifiers already received.
+    // Preserve these before returning the error.
+    return err
+}
+// issued.Certificate.Raw is DER. Store it with issued.PrivateKey in your key store.
+```
+
+Set `Type` to `api.KsefCertificateTypeAuthentication` for an authentication certificate.
+`ValidFrom` optionally sets the start of validity. To request a context restriction,
+set both `Context.ContextIdentifierType` and `Context.ContextIdentifierValue`.
+The client includes the organizational unit returned by KSeF in the CSR and checks
+the scope, serial number and public key on retrieval.
+
+Polling checks the status immediately and waits five seconds between pending responses
+by default. Set `PollInterval` to change this delay. A terminal enrollment failure
+returns a `*ksef.CertificateEnrollmentError` with the KSeF status and details.
+HTTP errors retain their `*ksef.ApiError` information, including `RetryAfter` on HTTP 429.
+If polling is interrupted after acceptance, use the returned `ReferenceNumber` with
+`api.Client.CertificatesEnrollmentsReferenceNumberGet` to continue checking the same request.
+Once you have the `SerialNumber`, use `api.Client.CertificatesRetrievePost` to retry
+the download. `GenerateCertificateWithMetadata` also returns headers from the download.
+
 ## Managing KSeF tokens
+
+`GetKsefTokenLimits(ctx)` returns `Limit` (the maximum token count for the current context)
+and `Remaining` (how many more tokens can be generated). Tokens in the `Active`,
+`NotYetActive`, `Pending` and `AwaitingApproval` states count toward the limit.
+Reading it requires `CredentialsRead` or `CredentialsManage`.
 
 `GenerateKsefToken` calls `POST /tokens/rev2` using the authenticated client.
 `ValidFrom` and `ValidTo` are independently optional. KSeF defaults the start to
@@ -279,6 +332,38 @@ and 2027-01-01 for PROD. Use the existing `api.Client.TokensPost` explicitly
 on environments awaiting rollout. The legacy status endpoint maps
 `AwaitingApproval` and `NotYetActive` to `Active`. Use `GetKsefTokenStatus`
 for approval checks once rev2 is available. [KSeF API changelog](https://github.com/CIRFMF/ksef-api/blob/main/api-changelog.md)
+
+## Managing internal identifiers
+
+Use an authenticated NIP context with the `Owner` or `SubunitManage` permission.
+`CreateInternalID(ctx, id, name)` registers a subunit using the current NIP,
+a hyphen and a five-digit suffix. `UpdateInternalID(ctx, id, name)` changes its name.
+Both methods return an error if KSeF rejects the request.
+
+`QueryInternalIDs` accepts optional ID and name filters. An empty
+`api.QueryInternalIdsRequest{}` lists all subunits in the context. KSeF accepts
+page sizes from 10 to 100 and defaults to 10. Pass the returned continuation token
+with the same filters to read the next page.
+
+```go
+filters := api.QueryInternalIdsRequest{Name: api.NewOptNilString("Sales")}
+var cursor api.OptString
+for {
+    page, err := client.QueryInternalIDs(ctx, filters, cursor, api.OptInt32{})
+    if err != nil {
+        return err
+    }
+    for _, unit := range page.InternalIds {
+        fmt.Println(unit.ID, unit.Name, unit.DateCreated)
+    }
+    if page.ContinuationToken == "" {
+        break
+    }
+    cursor.SetTo(page.ContinuationToken)
+}
+```
+
+Each method also has a `WithMetadata` variant that exposes the `X-System-Warning` header.
 
 ## TokenProvider Multi-NIP token cache
 

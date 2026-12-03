@@ -2149,6 +2149,9 @@ func (*BadRequestProblemDetails) collectiveIdentifiersInvoicesPostRes()         
 func (*BadRequestProblemDetails) collectiveIdentifiersKsefKsefNumberGetRes()                      {}
 func (*BadRequestProblemDetails) collectiveIdentifiersPostRes()                                   {}
 func (*BadRequestProblemDetails) collectiveIdentifiersQueryPostRes()                              {}
+func (*BadRequestProblemDetails) internalIdsInternalIdPostRes()                                   {}
+func (*BadRequestProblemDetails) internalIdsPostRes()                                             {}
+func (*BadRequestProblemDetails) internalIdsQueryPostRes()                                        {}
 func (*BadRequestProblemDetails) invoicesExportsPostRes()                                         {}
 func (*BadRequestProblemDetails) invoicesExportsReferenceNumberGetRes()                           {}
 func (*BadRequestProblemDetails) invoicesKsefKsefNumberGetRes()                                   {}
@@ -2209,6 +2212,7 @@ func (*BadRequestProblemDetails) testdataRateLimitsProductionPostRes()          
 func (*BadRequestProblemDetails) testdataSubjectPostRes()                                         {}
 func (*BadRequestProblemDetails) testdataSubjectRemovePostRes()                                   {}
 func (*BadRequestProblemDetails) testdataTokensReferenceNumberExpireApprovalPostRes()             {}
+func (*BadRequestProblemDetails) tokensLimitsGetRes()                                             {}
 func (*BadRequestProblemDetails) tokensReferenceNumberApprovePostRes()                            {}
 func (*BadRequestProblemDetails) tokensReferenceNumberDeleteRes()                                 {}
 func (*BadRequestProblemDetails) tokensRev2GetRes()                                               {}
@@ -2427,6 +2431,55 @@ func (s *BuyerIdentifierType) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CertificateContextIdentifierType
+type CertificateContextIdentifierType string
+
+const (
+	CertificateContextIdentifierTypeNip        CertificateContextIdentifierType = "Nip"
+	CertificateContextIdentifierTypeInternalId CertificateContextIdentifierType = "InternalId"
+	CertificateContextIdentifierTypePeppolId   CertificateContextIdentifierType = "PeppolId"
+)
+
+// AllValues returns all CertificateContextIdentifierType values.
+func (CertificateContextIdentifierType) AllValues() []CertificateContextIdentifierType {
+	return []CertificateContextIdentifierType{
+		CertificateContextIdentifierTypeNip,
+		CertificateContextIdentifierTypeInternalId,
+		CertificateContextIdentifierTypePeppolId,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CertificateContextIdentifierType) MarshalText() ([]byte, error) {
+	switch s {
+	case CertificateContextIdentifierTypeNip:
+		return []byte(s), nil
+	case CertificateContextIdentifierTypeInternalId:
+		return []byte(s), nil
+	case CertificateContextIdentifierTypePeppolId:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CertificateContextIdentifierType) UnmarshalText(data []byte) error {
+	switch CertificateContextIdentifierType(data) {
+	case CertificateContextIdentifierTypeNip:
+		*s = CertificateContextIdentifierTypeNip
+		return nil
+	case CertificateContextIdentifierTypeInternalId:
+		*s = CertificateContextIdentifierTypeInternalId
+		return nil
+	case CertificateContextIdentifierTypePeppolId:
+		*s = CertificateContextIdentifierTypePeppolId
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/CertificateEffectiveSubjectLimits
 type CertificateEffectiveSubjectLimits struct {
 	MaxCertificates OptInt32 `json:"maxCertificates"`
@@ -2460,6 +2513,8 @@ type CertificateEnrollmentDataResponse struct {
 	OrganizationName OptNilString `json:"organizationName"`
 	// Identyfikator organizacji.
 	OrganizationIdentifier OptNilString `json:"organizationIdentifier"`
+	// Identyfikator kontekstu.
+	OrganizationalUnitName OptNilString `json:"organizationalUnitName"`
 }
 
 // GetCommonName returns the value of CommonName.
@@ -2502,6 +2557,11 @@ func (s *CertificateEnrollmentDataResponse) GetOrganizationIdentifier() OptNilSt
 	return s.OrganizationIdentifier
 }
 
+// GetOrganizationalUnitName returns the value of OrganizationalUnitName.
+func (s *CertificateEnrollmentDataResponse) GetOrganizationalUnitName() OptNilString {
+	return s.OrganizationalUnitName
+}
+
 // SetCommonName sets the value of CommonName.
 func (s *CertificateEnrollmentDataResponse) SetCommonName(val string) {
 	s.CommonName = val
@@ -2540,6 +2600,11 @@ func (s *CertificateEnrollmentDataResponse) SetOrganizationName(val OptNilString
 // SetOrganizationIdentifier sets the value of OrganizationIdentifier.
 func (s *CertificateEnrollmentDataResponse) SetOrganizationIdentifier(val OptNilString) {
 	s.OrganizationIdentifier = val
+}
+
+// SetOrganizationalUnitName sets the value of OrganizationalUnitName.
+func (s *CertificateEnrollmentDataResponse) SetOrganizationalUnitName(val OptNilString) {
+	s.OrganizationalUnitName = val
 }
 
 // CertificateEnrollmentDataResponseHeaders wraps CertificateEnrollmentDataResponse with response headers.
@@ -2807,6 +2872,8 @@ type CertificateListItem struct {
 	LastUseDate OptNilDateTime `json:"lastUseDate"`
 	// Data złożenia wniosku certyfikacyjnego.
 	RequestDate time.Time `json:"requestDate"`
+	// Identyfikator kontekstu.
+	ContextIdentifier OptNilCertificateListItemContextIdentifier `json:"contextIdentifier"`
 }
 
 // GetCertificateSerialNumber returns the value of CertificateSerialNumber.
@@ -2859,6 +2926,11 @@ func (s *CertificateListItem) GetRequestDate() time.Time {
 	return s.RequestDate
 }
 
+// GetContextIdentifier returns the value of ContextIdentifier.
+func (s *CertificateListItem) GetContextIdentifier() OptNilCertificateListItemContextIdentifier {
+	return s.ContextIdentifier
+}
+
 // SetCertificateSerialNumber sets the value of CertificateSerialNumber.
 func (s *CertificateListItem) SetCertificateSerialNumber(val string) {
 	s.CertificateSerialNumber = val
@@ -2907,6 +2979,39 @@ func (s *CertificateListItem) SetLastUseDate(val OptNilDateTime) {
 // SetRequestDate sets the value of RequestDate.
 func (s *CertificateListItem) SetRequestDate(val time.Time) {
 	s.RequestDate = val
+}
+
+// SetContextIdentifier sets the value of ContextIdentifier.
+func (s *CertificateListItem) SetContextIdentifier(val OptNilCertificateListItemContextIdentifier) {
+	s.ContextIdentifier = val
+}
+
+// Merged schema.
+type CertificateListItemContextIdentifier struct {
+	// Typ identyfikatora.
+	Type CertificateContextIdentifierType `json:"type"`
+	// Wartość identyfikatora.
+	Value string `json:"value"`
+}
+
+// GetType returns the value of Type.
+func (s *CertificateListItemContextIdentifier) GetType() CertificateContextIdentifierType {
+	return s.Type
+}
+
+// GetValue returns the value of Value.
+func (s *CertificateListItemContextIdentifier) GetValue() string {
+	return s.Value
+}
+
+// SetType sets the value of Type.
+func (s *CertificateListItemContextIdentifier) SetType(val CertificateContextIdentifierType) {
+	s.Type = val
+}
+
+// SetValue sets the value of Value.
+func (s *CertificateListItemContextIdentifier) SetValue(val string) {
+	s.Value = val
 }
 
 //	Wartość | Opis
@@ -8525,6 +8630,9 @@ func (*ExceptionResponse) collectiveIdentifiersInvoicesPostRes()                
 func (*ExceptionResponse) collectiveIdentifiersKsefKsefNumberGetRes()                      {}
 func (*ExceptionResponse) collectiveIdentifiersPostRes()                                   {}
 func (*ExceptionResponse) collectiveIdentifiersQueryPostRes()                              {}
+func (*ExceptionResponse) internalIdsInternalIdPostRes()                                   {}
+func (*ExceptionResponse) internalIdsPostRes()                                             {}
+func (*ExceptionResponse) internalIdsQueryPostRes()                                        {}
 func (*ExceptionResponse) invoicesExportsPostRes()                                         {}
 func (*ExceptionResponse) invoicesExportsReferenceNumberGetRes()                           {}
 func (*ExceptionResponse) invoicesKsefKsefNumberGetRes()                                   {}
@@ -8585,6 +8693,7 @@ func (*ExceptionResponse) testdataRateLimitsProductionPostRes()                 
 func (*ExceptionResponse) testdataSubjectPostRes()                                         {}
 func (*ExceptionResponse) testdataSubjectRemovePostRes()                                   {}
 func (*ExceptionResponse) testdataTokensReferenceNumberExpireApprovalPostRes()             {}
+func (*ExceptionResponse) tokensLimitsGetRes()                                             {}
 func (*ExceptionResponse) tokensReferenceNumberApprovePostRes()                            {}
 func (*ExceptionResponse) tokensReferenceNumberDeleteRes()                                 {}
 func (*ExceptionResponse) tokensRev2GetRes()                                               {}
@@ -8815,6 +8924,9 @@ func (*ForbiddenProblemDetails) collectiveIdentifiersInvoicesPostRes()          
 func (*ForbiddenProblemDetails) collectiveIdentifiersKsefKsefNumberGetRes()                      {}
 func (*ForbiddenProblemDetails) collectiveIdentifiersPostRes()                                   {}
 func (*ForbiddenProblemDetails) collectiveIdentifiersQueryPostRes()                              {}
+func (*ForbiddenProblemDetails) internalIdsInternalIdPostRes()                                   {}
+func (*ForbiddenProblemDetails) internalIdsPostRes()                                             {}
+func (*ForbiddenProblemDetails) internalIdsQueryPostRes()                                        {}
 func (*ForbiddenProblemDetails) invoicesExportsPostRes()                                         {}
 func (*ForbiddenProblemDetails) invoicesExportsReferenceNumberGetRes()                           {}
 func (*ForbiddenProblemDetails) invoicesKsefKsefNumberGetRes()                                   {}
@@ -8864,6 +8976,7 @@ func (*ForbiddenProblemDetails) testdataRateLimitsPostRes()                     
 func (*ForbiddenProblemDetails) testdataRateLimitsProductionPostRes()                            {}
 func (*ForbiddenProblemDetails) testdataTokensReferenceNumberExpireApprovalPostRes()             {}
 func (*ForbiddenProblemDetails) tokensGetRes()                                                   {}
+func (*ForbiddenProblemDetails) tokensLimitsGetRes()                                             {}
 func (*ForbiddenProblemDetails) tokensPostRes()                                                  {}
 func (*ForbiddenProblemDetails) tokensReferenceNumberApprovePostRes()                            {}
 func (*ForbiddenProblemDetails) tokensReferenceNumberDeleteRes()                                 {}
@@ -9358,6 +9471,125 @@ func (s *IndirectPermissionsTargetIdentifierType) UnmarshalText(data []byte) err
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Identyfikator wewnętrzny.
+// Ref: #/components/schemas/InternalId
+type InternalId struct {
+	// Wartość identyfikatora.
+	ID string `json:"id"`
+	// Nazwa.
+	Name string `json:"name"`
+	// Data utworzenia identyfikatora w systemie.
+	DateCreated time.Time `json:"dateCreated"`
+}
+
+// GetID returns the value of ID.
+func (s *InternalId) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *InternalId) GetName() string {
+	return s.Name
+}
+
+// GetDateCreated returns the value of DateCreated.
+func (s *InternalId) GetDateCreated() time.Time {
+	return s.DateCreated
+}
+
+// SetID sets the value of ID.
+func (s *InternalId) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *InternalId) SetName(val string) {
+	s.Name = val
+}
+
+// SetDateCreated sets the value of DateCreated.
+func (s *InternalId) SetDateCreated(val time.Time) {
+	s.DateCreated = val
+}
+
+// InternalIdsInternalIdPostNoContent is response for InternalIdsInternalIdPost operation.
+type InternalIdsInternalIdPostNoContent struct {
+	XSystemWarning OptSystemWarning
+}
+
+// GetXSystemWarning returns the value of XSystemWarning.
+func (s *InternalIdsInternalIdPostNoContent) GetXSystemWarning() OptSystemWarning {
+	return s.XSystemWarning
+}
+
+// SetXSystemWarning sets the value of XSystemWarning.
+func (s *InternalIdsInternalIdPostNoContent) SetXSystemWarning(val OptSystemWarning) {
+	s.XSystemWarning = val
+}
+
+func (*InternalIdsInternalIdPostNoContent) internalIdsInternalIdPostRes() {}
+
+// Merged schema.
+type InternalIdsInternalIdPostReq struct {
+	// Nazwa.
+	Name string `json:"name"`
+}
+
+// GetName returns the value of Name.
+func (s *InternalIdsInternalIdPostReq) GetName() string {
+	return s.Name
+}
+
+// SetName sets the value of Name.
+func (s *InternalIdsInternalIdPostReq) SetName(val string) {
+	s.Name = val
+}
+
+// InternalIdsPostNoContent is response for InternalIdsPost operation.
+type InternalIdsPostNoContent struct {
+	XSystemWarning OptSystemWarning
+}
+
+// GetXSystemWarning returns the value of XSystemWarning.
+func (s *InternalIdsPostNoContent) GetXSystemWarning() OptSystemWarning {
+	return s.XSystemWarning
+}
+
+// SetXSystemWarning sets the value of XSystemWarning.
+func (s *InternalIdsPostNoContent) SetXSystemWarning(val OptSystemWarning) {
+	s.XSystemWarning = val
+}
+
+func (*InternalIdsPostNoContent) internalIdsPostRes() {}
+
+// Merged schema.
+type InternalIdsPostReq struct {
+	// Identyfikator wewnętrzny.
+	ID string `json:"id"`
+	// Nazwa jednostki.
+	Name string `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *InternalIdsPostReq) GetID() string {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *InternalIdsPostReq) GetName() string {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *InternalIdsPostReq) SetID(val string) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *InternalIdsPostReq) SetName(val string) {
+	s.Name = val
 }
 
 // Ref: #/components/schemas/InvoiceExportStatusResponse
@@ -12003,6 +12235,52 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
+// NewOptCertificateContextIdentifierType returns new OptCertificateContextIdentifierType with value set to v.
+func NewOptCertificateContextIdentifierType(v CertificateContextIdentifierType) OptCertificateContextIdentifierType {
+	return OptCertificateContextIdentifierType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCertificateContextIdentifierType is optional CertificateContextIdentifierType.
+type OptCertificateContextIdentifierType struct {
+	Value CertificateContextIdentifierType
+	Set   bool
+}
+
+// IsSet returns true if OptCertificateContextIdentifierType was set.
+func (o OptCertificateContextIdentifierType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCertificateContextIdentifierType) Reset() {
+	var v CertificateContextIdentifierType
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCertificateContextIdentifierType) SetTo(v CertificateContextIdentifierType) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCertificateContextIdentifierType) Get() (v CertificateContextIdentifierType, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCertificateContextIdentifierType) Or(d CertificateContextIdentifierType) CertificateContextIdentifierType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCertificatesEnrollmentsPostReq returns new OptCertificatesEnrollmentsPostReq with value set to v.
 func NewOptCertificatesEnrollmentsPostReq(v CertificatesEnrollmentsPostReq) OptCertificatesEnrollmentsPostReq {
 	return OptCertificatesEnrollmentsPostReq{
@@ -12411,6 +12689,98 @@ func (o OptInt32) Get() (v int32, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt32) Or(d int32) int32 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInternalIdsInternalIdPostReq returns new OptInternalIdsInternalIdPostReq with value set to v.
+func NewOptInternalIdsInternalIdPostReq(v InternalIdsInternalIdPostReq) OptInternalIdsInternalIdPostReq {
+	return OptInternalIdsInternalIdPostReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInternalIdsInternalIdPostReq is optional InternalIdsInternalIdPostReq.
+type OptInternalIdsInternalIdPostReq struct {
+	Value InternalIdsInternalIdPostReq
+	Set   bool
+}
+
+// IsSet returns true if OptInternalIdsInternalIdPostReq was set.
+func (o OptInternalIdsInternalIdPostReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInternalIdsInternalIdPostReq) Reset() {
+	var v InternalIdsInternalIdPostReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInternalIdsInternalIdPostReq) SetTo(v InternalIdsInternalIdPostReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInternalIdsInternalIdPostReq) Get() (v InternalIdsInternalIdPostReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInternalIdsInternalIdPostReq) Or(d InternalIdsInternalIdPostReq) InternalIdsInternalIdPostReq {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInternalIdsPostReq returns new OptInternalIdsPostReq with value set to v.
+func NewOptInternalIdsPostReq(v InternalIdsPostReq) OptInternalIdsPostReq {
+	return OptInternalIdsPostReq{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInternalIdsPostReq is optional InternalIdsPostReq.
+type OptInternalIdsPostReq struct {
+	Value InternalIdsPostReq
+	Set   bool
+}
+
+// IsSet returns true if OptInternalIdsPostReq was set.
+func (o OptInternalIdsPostReq) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInternalIdsPostReq) Reset() {
+	var v InternalIdsPostReq
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInternalIdsPostReq) SetTo(v InternalIdsPostReq) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInternalIdsPostReq) Get() (v InternalIdsPostReq, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInternalIdsPostReq) Or(d InternalIdsPostReq) InternalIdsPostReq {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -12895,6 +13265,74 @@ func (o OptNilByte) Or(d []byte) []byte {
 	return d
 }
 
+// NewOptNilCertificateContextIdentifierType returns new OptNilCertificateContextIdentifierType with value set to v.
+func NewOptNilCertificateContextIdentifierType(v CertificateContextIdentifierType) OptNilCertificateContextIdentifierType {
+	return OptNilCertificateContextIdentifierType{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCertificateContextIdentifierType is optional nullable CertificateContextIdentifierType.
+type OptNilCertificateContextIdentifierType struct {
+	Value CertificateContextIdentifierType
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCertificateContextIdentifierType was set.
+func (o OptNilCertificateContextIdentifierType) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCertificateContextIdentifierType) Reset() {
+	var v CertificateContextIdentifierType
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCertificateContextIdentifierType) SetTo(v CertificateContextIdentifierType) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCertificateContextIdentifierType) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCertificateContextIdentifierType) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CertificateContextIdentifierType
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCertificateContextIdentifierType) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCertificateContextIdentifierType) Get() (v CertificateContextIdentifierType, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCertificateContextIdentifierType) Or(d CertificateContextIdentifierType) CertificateContextIdentifierType {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptNilCertificateEffectiveSubjectLimits returns new OptNilCertificateEffectiveSubjectLimits with value set to v.
 func NewOptNilCertificateEffectiveSubjectLimits(v CertificateEffectiveSubjectLimits) OptNilCertificateEffectiveSubjectLimits {
 	return OptNilCertificateEffectiveSubjectLimits{
@@ -12957,6 +13395,74 @@ func (o OptNilCertificateEffectiveSubjectLimits) Get() (v CertificateEffectiveSu
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilCertificateEffectiveSubjectLimits) Or(d CertificateEffectiveSubjectLimits) CertificateEffectiveSubjectLimits {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNilCertificateListItemContextIdentifier returns new OptNilCertificateListItemContextIdentifier with value set to v.
+func NewOptNilCertificateListItemContextIdentifier(v CertificateListItemContextIdentifier) OptNilCertificateListItemContextIdentifier {
+	return OptNilCertificateListItemContextIdentifier{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNilCertificateListItemContextIdentifier is optional nullable CertificateListItemContextIdentifier.
+type OptNilCertificateListItemContextIdentifier struct {
+	Value CertificateListItemContextIdentifier
+	Set   bool
+	Null  bool
+}
+
+// IsSet returns true if OptNilCertificateListItemContextIdentifier was set.
+func (o OptNilCertificateListItemContextIdentifier) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNilCertificateListItemContextIdentifier) Reset() {
+	var v CertificateListItemContextIdentifier
+	o.Value = v
+	o.Set = false
+	o.Null = false
+}
+
+// SetTo sets value to v.
+func (o *OptNilCertificateListItemContextIdentifier) SetTo(v CertificateListItemContextIdentifier) {
+	o.Set = true
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o OptNilCertificateListItemContextIdentifier) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *OptNilCertificateListItemContextIdentifier) SetToNull() {
+	o.Set = true
+	o.Null = true
+	var v CertificateListItemContextIdentifier
+	o.Value = v
+}
+
+// IsEmpty returns true if the field was omitted from the payload (not Set and not Null).
+func (o OptNilCertificateListItemContextIdentifier) IsEmpty() bool {
+	return !o.Set && !o.Null
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNilCertificateListItemContextIdentifier) Get() (v CertificateListItemContextIdentifier, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNilCertificateListItemContextIdentifier) Or(d CertificateListItemContextIdentifier) CertificateListItemContextIdentifier {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20053,6 +20559,52 @@ func (o OptQueryCertificatesRequest) Or(d QueryCertificatesRequest) QueryCertifi
 	return d
 }
 
+// NewOptQueryInternalIdsRequest returns new OptQueryInternalIdsRequest with value set to v.
+func NewOptQueryInternalIdsRequest(v QueryInternalIdsRequest) OptQueryInternalIdsRequest {
+	return OptQueryInternalIdsRequest{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptQueryInternalIdsRequest is optional QueryInternalIdsRequest.
+type OptQueryInternalIdsRequest struct {
+	Value QueryInternalIdsRequest
+	Set   bool
+}
+
+// IsSet returns true if OptQueryInternalIdsRequest was set.
+func (o OptQueryInternalIdsRequest) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptQueryInternalIdsRequest) Reset() {
+	var v QueryInternalIdsRequest
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptQueryInternalIdsRequest) SetTo(v QueryInternalIdsRequest) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptQueryInternalIdsRequest) Get() (v QueryInternalIdsRequest, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptQueryInternalIdsRequest) Or(d QueryInternalIdsRequest) QueryInternalIdsRequest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptReferenceNumber returns new OptReferenceNumber with value set to v.
 func NewOptReferenceNumber(v ReferenceNumber) OptReferenceNumber {
 	return OptReferenceNumber{
@@ -26258,6 +26810,12 @@ type QueryCertificatesRequest struct {
 	Status OptNilCertificateListItemStatus `json:"status"`
 	// Filtruje certyfikaty, które wygasają po podanej dacie.
 	ExpiresAfter OptNilDateTime `json:"expiresAfter"`
+	// Typ identyfikatora kontekstu. Wymagany łącznie z `contextIdentifierValue`.
+	ContextIdentifierType OptNilCertificateContextIdentifierType `json:"contextIdentifierType"`
+	// Wartość identyfikatora kontekstu. Wymagana łącznie z `contextIdentifierType`. Wyszukiwanie jest
+	// częściowe, czyli zwracane są certyfikaty, których identyfikator kontekstu zaczyna się od
+	// podanego ciągu znaków.
+	ContextIdentifierValue OptNilString `json:"contextIdentifierValue"`
 }
 
 // GetCertificateSerialNumber returns the value of CertificateSerialNumber.
@@ -26285,6 +26843,16 @@ func (s *QueryCertificatesRequest) GetExpiresAfter() OptNilDateTime {
 	return s.ExpiresAfter
 }
 
+// GetContextIdentifierType returns the value of ContextIdentifierType.
+func (s *QueryCertificatesRequest) GetContextIdentifierType() OptNilCertificateContextIdentifierType {
+	return s.ContextIdentifierType
+}
+
+// GetContextIdentifierValue returns the value of ContextIdentifierValue.
+func (s *QueryCertificatesRequest) GetContextIdentifierValue() OptNilString {
+	return s.ContextIdentifierValue
+}
+
 // SetCertificateSerialNumber sets the value of CertificateSerialNumber.
 func (s *QueryCertificatesRequest) SetCertificateSerialNumber(val OptNilString) {
 	s.CertificateSerialNumber = val
@@ -26308,6 +26876,16 @@ func (s *QueryCertificatesRequest) SetStatus(val OptNilCertificateListItemStatus
 // SetExpiresAfter sets the value of ExpiresAfter.
 func (s *QueryCertificatesRequest) SetExpiresAfter(val OptNilDateTime) {
 	s.ExpiresAfter = val
+}
+
+// SetContextIdentifierType sets the value of ContextIdentifierType.
+func (s *QueryCertificatesRequest) SetContextIdentifierType(val OptNilCertificateContextIdentifierType) {
+	s.ContextIdentifierType = val
+}
+
+// SetContextIdentifierValue sets the value of ContextIdentifierValue.
+func (s *QueryCertificatesRequest) SetContextIdentifierValue(val OptNilString) {
+	s.ContextIdentifierValue = val
 }
 
 // Ref: #/components/schemas/QueryCertificatesResponse
@@ -26590,6 +27168,90 @@ func (s *QueryEuEntityPermissionsResponseHeaders) SetResponse(val QueryEuEntityP
 }
 
 func (*QueryEuEntityPermissionsResponseHeaders) permissionsQueryEuEntitiesGrantsPostRes() {}
+
+// Ref: #/components/schemas/QueryInternalIdsRequest
+type QueryInternalIdsRequest struct {
+	// Identyfikator wewnętrzny.
+	ID OptNilString `json:"id"`
+	// Nazwa jednostki.
+	Name OptNilString `json:"name"`
+}
+
+// GetID returns the value of ID.
+func (s *QueryInternalIdsRequest) GetID() OptNilString {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *QueryInternalIdsRequest) GetName() OptNilString {
+	return s.Name
+}
+
+// SetID sets the value of ID.
+func (s *QueryInternalIdsRequest) SetID(val OptNilString) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *QueryInternalIdsRequest) SetName(val OptNilString) {
+	s.Name = val
+}
+
+// Ref: #/components/schemas/QueryInternalIdsResponse
+type QueryInternalIdsResponse struct {
+	// Lista identyfikatorów wewnętrznych.
+	InternalIds []InternalId `json:"internalIds"`
+	// Token służący do pobrania kolejnej strony wyników. Jeśli jest pusty, to nie ma kolejnych stron.
+	ContinuationToken string `json:"continuationToken"`
+}
+
+// GetInternalIds returns the value of InternalIds.
+func (s *QueryInternalIdsResponse) GetInternalIds() []InternalId {
+	return s.InternalIds
+}
+
+// GetContinuationToken returns the value of ContinuationToken.
+func (s *QueryInternalIdsResponse) GetContinuationToken() string {
+	return s.ContinuationToken
+}
+
+// SetInternalIds sets the value of InternalIds.
+func (s *QueryInternalIdsResponse) SetInternalIds(val []InternalId) {
+	s.InternalIds = val
+}
+
+// SetContinuationToken sets the value of ContinuationToken.
+func (s *QueryInternalIdsResponse) SetContinuationToken(val string) {
+	s.ContinuationToken = val
+}
+
+// QueryInternalIdsResponseHeaders wraps QueryInternalIdsResponse with response headers.
+type QueryInternalIdsResponseHeaders struct {
+	XSystemWarning OptSystemWarning
+	Response       QueryInternalIdsResponse
+}
+
+// GetXSystemWarning returns the value of XSystemWarning.
+func (s *QueryInternalIdsResponseHeaders) GetXSystemWarning() OptSystemWarning {
+	return s.XSystemWarning
+}
+
+// GetResponse returns the value of Response.
+func (s *QueryInternalIdsResponseHeaders) GetResponse() QueryInternalIdsResponse {
+	return s.Response
+}
+
+// SetXSystemWarning sets the value of XSystemWarning.
+func (s *QueryInternalIdsResponseHeaders) SetXSystemWarning(val OptSystemWarning) {
+	s.XSystemWarning = val
+}
+
+// SetResponse sets the value of Response.
+func (s *QueryInternalIdsResponseHeaders) SetResponse(val QueryInternalIdsResponse) {
+	s.Response = val
+}
+
+func (*QueryInternalIdsResponseHeaders) internalIdsQueryPostRes() {}
 
 // Ref: #/components/schemas/QueryInvoicesMetadataResponse
 type QueryInvoicesMetadataResponse struct {
@@ -32388,6 +33050,63 @@ func (s *TokenFailureRev2) SetDetails(val OptNilStringArray) {
 	s.Details = val
 }
 
+// Informacje o limicie tokenów KSeF w bieżącym kontekście.
+// Ref: #/components/schemas/TokenLimitsResponse
+type TokenLimitsResponse struct {
+	// Liczba tokenów, które można jeszcze wygenerować w kontekście.
+	Remaining int32 `json:"remaining"`
+	// Maksymalna liczba tokenów w kontekście.
+	Limit int32 `json:"limit"`
+}
+
+// GetRemaining returns the value of Remaining.
+func (s *TokenLimitsResponse) GetRemaining() int32 {
+	return s.Remaining
+}
+
+// GetLimit returns the value of Limit.
+func (s *TokenLimitsResponse) GetLimit() int32 {
+	return s.Limit
+}
+
+// SetRemaining sets the value of Remaining.
+func (s *TokenLimitsResponse) SetRemaining(val int32) {
+	s.Remaining = val
+}
+
+// SetLimit sets the value of Limit.
+func (s *TokenLimitsResponse) SetLimit(val int32) {
+	s.Limit = val
+}
+
+// TokenLimitsResponseHeaders wraps TokenLimitsResponse with response headers.
+type TokenLimitsResponseHeaders struct {
+	XSystemWarning OptSystemWarning
+	Response       TokenLimitsResponse
+}
+
+// GetXSystemWarning returns the value of XSystemWarning.
+func (s *TokenLimitsResponseHeaders) GetXSystemWarning() OptSystemWarning {
+	return s.XSystemWarning
+}
+
+// GetResponse returns the value of Response.
+func (s *TokenLimitsResponseHeaders) GetResponse() TokenLimitsResponse {
+	return s.Response
+}
+
+// SetXSystemWarning sets the value of XSystemWarning.
+func (s *TokenLimitsResponseHeaders) SetXSystemWarning(val OptSystemWarning) {
+	s.XSystemWarning = val
+}
+
+// SetResponse sets the value of Response.
+func (s *TokenLimitsResponseHeaders) SetResponse(val TokenLimitsResponse) {
+	s.Response = val
+}
+
+func (*TokenLimitsResponseHeaders) tokensLimitsGetRes() {}
+
 // Ref: #/components/schemas/TokenPermissionCodeRev2
 type TokenPermissionCodeRev2 string
 
@@ -33677,6 +34396,9 @@ func (*TooManyRequestsProblemDetailsHeaders) collectiveIdentifiersInvoicesPostRe
 func (*TooManyRequestsProblemDetailsHeaders) collectiveIdentifiersKsefKsefNumberGetRes()            {}
 func (*TooManyRequestsProblemDetailsHeaders) collectiveIdentifiersPostRes()                         {}
 func (*TooManyRequestsProblemDetailsHeaders) collectiveIdentifiersQueryPostRes()                    {}
+func (*TooManyRequestsProblemDetailsHeaders) internalIdsInternalIdPostRes()                         {}
+func (*TooManyRequestsProblemDetailsHeaders) internalIdsPostRes()                                   {}
+func (*TooManyRequestsProblemDetailsHeaders) internalIdsQueryPostRes()                              {}
 func (*TooManyRequestsProblemDetailsHeaders) invoicesExportsPostRes()                               {}
 func (*TooManyRequestsProblemDetailsHeaders) invoicesExportsReferenceNumberGetRes()                 {}
 func (*TooManyRequestsProblemDetailsHeaders) invoicesKsefKsefNumberGetRes()                         {}
@@ -33740,6 +34462,7 @@ func (*TooManyRequestsProblemDetailsHeaders) testdataRateLimitsProductionPostRes
 func (*TooManyRequestsProblemDetailsHeaders) testdataSubjectPostRes()                             {}
 func (*TooManyRequestsProblemDetailsHeaders) testdataSubjectRemovePostRes()                       {}
 func (*TooManyRequestsProblemDetailsHeaders) testdataTokensReferenceNumberExpireApprovalPostRes() {}
+func (*TooManyRequestsProblemDetailsHeaders) tokensLimitsGetRes()                                 {}
 func (*TooManyRequestsProblemDetailsHeaders) tokensReferenceNumberApprovePostRes()                {}
 func (*TooManyRequestsProblemDetailsHeaders) tokensReferenceNumberDeleteRes()                     {}
 func (*TooManyRequestsProblemDetailsHeaders) tokensRev2GetRes()                                   {}
@@ -33809,6 +34532,9 @@ func (*TooManyRequestsResponseHeaders) collectiveIdentifiersInvoicesPostRes()   
 func (*TooManyRequestsResponseHeaders) collectiveIdentifiersKsefKsefNumberGetRes()            {}
 func (*TooManyRequestsResponseHeaders) collectiveIdentifiersPostRes()                         {}
 func (*TooManyRequestsResponseHeaders) collectiveIdentifiersQueryPostRes()                    {}
+func (*TooManyRequestsResponseHeaders) internalIdsInternalIdPostRes()                         {}
+func (*TooManyRequestsResponseHeaders) internalIdsPostRes()                                   {}
+func (*TooManyRequestsResponseHeaders) internalIdsQueryPostRes()                              {}
 func (*TooManyRequestsResponseHeaders) invoicesExportsPostRes()                               {}
 func (*TooManyRequestsResponseHeaders) invoicesExportsReferenceNumberGetRes()                 {}
 func (*TooManyRequestsResponseHeaders) invoicesKsefKsefNumberGetRes()                         {}
@@ -33871,6 +34597,7 @@ func (*TooManyRequestsResponseHeaders) testdataRateLimitsProductionPostRes()    
 func (*TooManyRequestsResponseHeaders) testdataSubjectPostRes()                                 {}
 func (*TooManyRequestsResponseHeaders) testdataSubjectRemovePostRes()                           {}
 func (*TooManyRequestsResponseHeaders) testdataTokensReferenceNumberExpireApprovalPostRes()     {}
+func (*TooManyRequestsResponseHeaders) tokensLimitsGetRes()                                     {}
 func (*TooManyRequestsResponseHeaders) tokensReferenceNumberApprovePostRes()                    {}
 func (*TooManyRequestsResponseHeaders) tokensReferenceNumberDeleteRes()                         {}
 func (*TooManyRequestsResponseHeaders) tokensRev2GetRes()                                       {}
@@ -34013,6 +34740,9 @@ func (*UnauthorizedProblemDetails) collectiveIdentifiersInvoicesPostRes()       
 func (*UnauthorizedProblemDetails) collectiveIdentifiersKsefKsefNumberGetRes()                      {}
 func (*UnauthorizedProblemDetails) collectiveIdentifiersPostRes()                                   {}
 func (*UnauthorizedProblemDetails) collectiveIdentifiersQueryPostRes()                              {}
+func (*UnauthorizedProblemDetails) internalIdsInternalIdPostRes()                                   {}
+func (*UnauthorizedProblemDetails) internalIdsPostRes()                                             {}
+func (*UnauthorizedProblemDetails) internalIdsQueryPostRes()                                        {}
 func (*UnauthorizedProblemDetails) invoicesExportsPostRes()                                         {}
 func (*UnauthorizedProblemDetails) invoicesExportsReferenceNumberGetRes()                           {}
 func (*UnauthorizedProblemDetails) invoicesKsefKsefNumberGetRes()                                   {}
@@ -34062,6 +34792,7 @@ func (*UnauthorizedProblemDetails) testdataRateLimitsPostRes()                  
 func (*UnauthorizedProblemDetails) testdataRateLimitsProductionPostRes()                            {}
 func (*UnauthorizedProblemDetails) testdataTokensReferenceNumberExpireApprovalPostRes()             {}
 func (*UnauthorizedProblemDetails) tokensGetRes()                                                   {}
+func (*UnauthorizedProblemDetails) tokensLimitsGetRes()                                             {}
 func (*UnauthorizedProblemDetails) tokensPostRes()                                                  {}
 func (*UnauthorizedProblemDetails) tokensReferenceNumberApprovePostRes()                            {}
 func (*UnauthorizedProblemDetails) tokensReferenceNumberDeleteRes()                                 {}

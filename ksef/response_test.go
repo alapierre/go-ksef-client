@@ -40,6 +40,38 @@ func facadeOperations(ctx context.Context) []facadeOperation {
 	invoices := []api.CollectiveIdentifierInvoice{{KsefNumber: api.KsefNumber(collectiveTestInvoice)}, {KsefNumber: api.KsefNumber(collectiveTestInvoice2)}}
 	authInit := &api.AuthenticationInitResponse{ReferenceNumber: api.ReferenceNumber(facadeTestRef), AuthenticationToken: api.AuthenticationInitResponseAuthenticationToken{Token: "auth-token"}}
 	return []facadeOperation{
+		{name: "GetKsefTokenLimits", status: 200, contentType: "application/json", body: `{"limit":10,"remaining":0}`,
+			legacy: func(c *Client, _ *AuthFacade) (any, error) { return c.GetKsefTokenLimits(ctx) },
+			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
+				return c.GetKsefTokenLimitsWithMetadata(ctx)
+			},
+		},
+		{name: "CreateInternalID", status: 204,
+			legacy: func(c *Client, _ *AuthFacade) (any, error) {
+				return nil, c.CreateInternalID(ctx, internalTestID, "Sales")
+			},
+			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
+				meta, err := c.CreateInternalIDWithMetadata(ctx, internalTestID, "Sales")
+				return nil, meta, err
+			},
+		},
+		{name: "UpdateInternalID", status: 204,
+			legacy: func(c *Client, _ *AuthFacade) (any, error) {
+				return nil, c.UpdateInternalID(ctx, internalTestID, "Sales")
+			},
+			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
+				meta, err := c.UpdateInternalIDWithMetadata(ctx, internalTestID, "Sales")
+				return nil, meta, err
+			},
+		},
+		{name: "QueryInternalIDs", status: 200, contentType: "application/json", body: `{"internalIds":[],"continuationToken":""}`,
+			legacy: func(c *Client, _ *AuthFacade) (any, error) {
+				return c.QueryInternalIDs(ctx, api.QueryInternalIdsRequest{}, api.OptString{}, api.OptInt32{})
+			},
+			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
+				return c.QueryInternalIDsWithMetadata(ctx, api.QueryInternalIdsRequest{}, api.OptString{}, api.OptInt32{})
+			},
+		},
 		{name: "GenerateKsefToken", status: 202, contentType: "application/json", body: `{"referenceNumber":"` + tokenTestReference + `","token":"` + tokenTestPrefix + `exp-20270312|secret"}`,
 			legacy: func(c *Client, _ *AuthFacade) (any, error) { return c.GenerateKsefToken(ctx, tokenTestRequest()) },
 			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {

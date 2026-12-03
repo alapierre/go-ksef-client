@@ -50,6 +50,14 @@ type CertificatesCertificateSerialNumberRevokePostParams struct {
 	CertificateSerialNumber string
 }
 
+// CertificatesEnrollmentsDataGetParams is parameters of GET /certificates/enrollments/data operation.
+type CertificatesEnrollmentsDataGetParams struct {
+	// Typ identyfikatora kontekstu.
+	ContextIdentifierType OptCertificateContextIdentifierType `json:",omitempty,omitzero"`
+	// Wartość identyfikatora kontekstu.
+	ContextIdentifierValue OptString `json:",omitempty,omitzero"`
+}
+
 // CertificatesEnrollmentsReferenceNumberGetParams is parameters of GET /certificates/enrollments/{referenceNumber} operation.
 type CertificatesEnrollmentsReferenceNumberGetParams struct {
 	// Numer referencyjny wniosku certyfikacyjnego.
@@ -84,6 +92,19 @@ type CollectiveIdentifiersQueryPostParams struct {
 	// Token służący do pobrania kolejnej strony wyników.
 	XContinuationToken OptString `json:",omitempty,omitzero"`
 	PageSize           OptInt32  `json:",omitempty,omitzero"`
+}
+
+// InternalIdsInternalIdPostParams is parameters of POST /internal-ids/{internalId} operation.
+type InternalIdsInternalIdPostParams struct {
+	InternalId string
+}
+
+// InternalIdsQueryPostParams is parameters of POST /internal-ids/query operation.
+type InternalIdsQueryPostParams struct {
+	// Token służący do pobrania kolejnej strony wyników.
+	XContinuationToken OptString `json:",omitempty,omitzero"`
+	// Rozmiar strony wyników.
+	PageSize OptInt32 `json:",omitempty,omitzero"`
 }
 
 // InvoicesExportsReferenceNumberGetParams is parameters of GET /invoices/exports/{referenceNumber} operation.

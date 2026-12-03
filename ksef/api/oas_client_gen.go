@@ -245,7 +245,7 @@ type Invoker interface {
 	// [Przygotowanie wniosku]: https://github.com/CIRFMF/ksef-api/blob/main/certyfikaty-KSeF.md#3-przygotowanie-csr-certificate-signing-request
 	//
 	// GET /certificates/enrollments/data
-	CertificatesEnrollmentsDataGet(ctx context.Context) (CertificatesEnrollmentsDataGetRes, error)
+	CertificatesEnrollmentsDataGet(ctx context.Context, params CertificatesEnrollmentsDataGetParams) (CertificatesEnrollmentsDataGetRes, error)
 	// CertificatesEnrollmentsPost invokes POST /certificates/enrollments operation.
 	//
 	// Przyjmuje wniosek certyfikacyjny i rozpoczyna jego przetwarzanie.
@@ -270,6 +270,43 @@ type Invoker interface {
 	//  - SHA256,
 	//  - SHA384,
 	//  - SHA512
+	//
+	// Ograniczenie certyfikatu do kontekstu
+	//
+	// Certyfikat można ograniczyć do jednego kontekstu, przekazując w CSR atrybut
+	// `organizationalUnitName` (`OU`, OID: `2.5.4.11`) w formacie `{prefiks}-{identyfikator}`.
+	// Ograniczenie jest opcjonalne – CSR bez atrybutu `OU` oznacza certyfikat bez ograniczenia
+	// kontekstu.
+	//
+	// Dozwolone prefiksy i formaty identyfikatora:
+	//
+	//  - `nip` – NIP, wyrażenie regularne `^[1-9]((\d[1-9])|([1-9]\d))\d{7}$`, weryfikowana jest suma
+	//    kontrolna NIP, np. `nip-5265877635`,
+	//  - `internalid` – identyfikator wewnętrzny, wyrażenie regularne
+	//    `^[1-9]((\d[1-9])|([1-9]\d))\d{7}-\d{5}$`, weryfikowana jest suma kontrolna NIP oraz suma
+	//    kontrolna identyfikatora wewnętrznego, np. `internalid-1251292101-11110`,
+	//  - `peppolid` – identyfikator dostawcy usług Peppol, wyrażenie regularne `^P[A-Z]{2}[0-9]{6}$`,
+	//    np. `peppolid-PPL123456`.
+	//
+	// Zasady:
+	//
+	//  - wielkość liter w prefiksie nie ma znaczenia (`nip-`, `NIP-` i `Nip-` są równoważne); w
+	//    wydanym certyfikacie prefiks jest zawsze zapisywany małymi literami,
+	//  - identyfikator musi dokładnie pasować do wyrażenia regularnego – niedozwolone są dodatkowe
+	//    znaki, w tym spacje,
+	//  - CSR może zawierać co najwyżej jeden atrybut `OU`,
+	//  - CSR nie może zawierać wielowartościowych RDN (kilku atrybutów w jednym RDN),
+	//  - ograniczenie można wskazać wyłącznie dla kontekstu, w którym wnioskodawca posiada
+	//    uprawnienia; ograniczenie do identyfikatora wewnętrznego jest dostępne wyłącznie przy
+	//    uwierzytelnieniu NIP-em podmiotu, do którego należy identyfikator,
+	//  - przy uwierzytelnieniu certyfikatem KSeF ograniczonym do kontekstu `OU` musi wskazywać ten sam
+	//    kontekst,
+	//  - przy uwierzytelnieniu pieczęcią dostawcy usług Peppol `OU` jest wymagane i musi wskazywać
+	//    identyfikator tego dostawcy; certyfikatu typu `Offline` nie można ograniczyć do kontekstu
+	//    `peppolid`.
+	//
+	// Informacja o ograniczeniu jest zwracana w polu `contextIdentifier` w odpowiedzi
+	// `POST /certificates/query`.
 	//
 	// 	Więcej informacji:
 	//
@@ -413,6 +450,62 @@ type Invoker interface {
 	//
 	// POST /collective-identifiers/query
 	CollectiveIdentifiersQueryPost(ctx context.Context, request OptCollectiveIdentifiersQueryPostReq, params CollectiveIdentifiersQueryPostParams) (CollectiveIdentifiersQueryPostRes, error)
+	// InternalIdsInternalIdPost invokes POST /internal-ids/{internalId} operation.
+	//
+	// Metoda pozwala na zaktualizowanie nazwy jednostki identyfikatora wewnętrznego
+	//
+	// Headers:
+	//
+	// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+	// formacie Problem Details (`application/problem+json`).
+	//
+	// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+	//
+	// POST /internal-ids/{internalId}
+	InternalIdsInternalIdPost(ctx context.Context, request OptInternalIdsInternalIdPostReq, params InternalIdsInternalIdPostParams) (InternalIdsInternalIdPostRes, error)
+	// InternalIdsPost invokes POST /internal-ids operation.
+	//
+	// Metoda pozwala na utworzenie identyfikatora wewnętrznego dla kontekstu NIP.
+	//
+	// Headers:
+	//
+	// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+	// formacie Problem Details (`application/problem+json`).
+	//
+	// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+	//
+	// POST /internal-ids
+	InternalIdsPost(ctx context.Context, request OptInternalIdsPostReq) (InternalIdsPostRes, error)
+	// InternalIdsQueryPost invokes POST /internal-ids/query operation.
+	//
+	// Metoda pozwala na odczytanie listy identyfikatorów wewnętrznych zdefiniowanych dla kontekstu NIP.
+	//
+	// Odpowiedź może być filtrowana na podstawie następujących parametrów:
+	//
+	//  - id – wartość identyfikatora
+	//  - name – nazwa jednostki wewnętrznej
+	//
+	// # Stronicowanie wyników
+	//
+	// Zapytanie zwraca jedną stronę wyników o rozmiarze określonym w parametrze pageSize.
+	//
+	//  - Jeżeli dostępna jest kolejna strona wyników, w odpowiedzi pojawi się `continuationToken`.
+	//  - Aby pobrać kolejną stronę, należy ponownie wywołać zapytanie, przekazując otrzymany
+	//    `continuationToken` w nagłówku `x-continuation-token`.
+	//
+	// Headers:
+	//
+	// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+	// formacie Problem Details (`application/problem+json`).
+	//
+	// Sortowanie:
+	//
+	//  - id (Asc)
+	//
+	// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+	//
+	// POST /internal-ids/query
+	InternalIdsQueryPost(ctx context.Context, request OptQueryInternalIdsRequest, params InternalIdsQueryPostParams) (InternalIdsQueryPostRes, error)
 	// InvoicesExportsPost invokes POST /invoices/exports operation.
 	//
 	// Rozpoczyna asynchroniczny proces wyszukiwania faktur w systemie KSeF na podstawie przekazanych
@@ -1818,6 +1911,23 @@ type Invoker interface {
 	//
 	// GET /tokens
 	TokensGet(ctx context.Context, params TokensGetParams) (TokensGetRes, error)
+	// TokensLimitsGet invokes GET /tokens/limits operation.
+	//
+	// Zwraca informacje o limicie tokenów w bieżącym kontekście oraz liczbę tokenów, które można
+	// jeszcze wygenerować.
+	//
+	// Do limitu wliczają się tokeny w statusach `Active`, `NotYetActive`, `Pending` i
+	// `AwaitingApproval`.
+	//
+	// Headers:
+	//
+	// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+	// formacie Problem Details (`application/problem+json`).
+	//
+	// Wymagane jedno z uprawnień: `CredentialsManage`, `CredentialsRead`.
+	//
+	// GET /tokens/limits
+	TokensLimitsGet(ctx context.Context) (TokensLimitsGetRes, error)
 	// TokensPost invokes POST /tokens operation.
 	//
 	// Wycofanie: operacja jest przestarzała i zostanie wycofana 30.09.2027. Zastępuje ją nowa rewizja:
@@ -1828,7 +1938,7 @@ type Invoker interface {
 	// Token może być generowany tylko w kontekście NIP lub identyfikatora wewnętrznego. Jest zwracany
 	// tylko raz. Zaczyna być aktywny w momencie gdy jego status zmieni się na `Active`.
 	//
-	// Token wygenerowany od 07.11.2026 jest ważny przez 90 dni od momentu wygenerowania, o ile nie
+	// Token wygenerowany od 08.11.2026 jest ważny przez 90 dni od momentu wygenerowania, o ile nie
 	// zostanie wcześniej unieważniony.
 	//
 	// Headers:
@@ -3227,17 +3337,54 @@ func (c *Client) sendCertificatesCertificateSerialNumberRevokePost(ctx context.C
 //
 // [Pobranie danych do wniosku certyfikacyjnego]: https://github.com/CIRFMF/ksef-api/blob/main/certyfikaty-KSeF.md#2-pobranie-danych-do-wniosku-certyfikacyjnego
 // [Przygotowanie wniosku]: https://github.com/CIRFMF/ksef-api/blob/main/certyfikaty-KSeF.md#3-przygotowanie-csr-certificate-signing-request
-func (c *Client) CertificatesEnrollmentsDataGet(ctx context.Context) (CertificatesEnrollmentsDataGetRes, error) {
-	res, err := c.sendCertificatesEnrollmentsDataGet(ctx)
+func (c *Client) CertificatesEnrollmentsDataGet(ctx context.Context, params CertificatesEnrollmentsDataGetParams) (CertificatesEnrollmentsDataGetRes, error) {
+	res, err := c.sendCertificatesEnrollmentsDataGet(ctx, params)
 	return res, err
 }
 
-func (c *Client) sendCertificatesEnrollmentsDataGet(ctx context.Context) (res CertificatesEnrollmentsDataGetRes, err error) {
+func (c *Client) sendCertificatesEnrollmentsDataGet(ctx context.Context, params CertificatesEnrollmentsDataGetParams) (res CertificatesEnrollmentsDataGetRes, err error) {
 
 	u := uri.Clone(c.requestURL(ctx))
 	var pathParts [1]string
 	pathParts[0] = "/certificates/enrollments/data"
 	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "contextIdentifierType" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "contextIdentifierType",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ContextIdentifierType.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "contextIdentifierValue" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "contextIdentifierValue",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.ContextIdentifierValue.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
 
 	r, err := ht.NewRequest(ctx, "GET", u)
 	if err != nil {
@@ -3319,16 +3466,50 @@ func (c *Client) sendCertificatesEnrollmentsDataGet(ctx context.Context) (res Ce
 // Dozwolone funkcje skrótu użyte do podpisu CSR:
 //
 //   - SHA1,
-//
 //   - SHA256,
-//
 //   - SHA384,
-//
 //   - SHA512
 //
-//     Więcej informacji:
+// # Ograniczenie certyfikatu do kontekstu
 //
-//   - [Wysłanie wniosku certyfikacyjnego]
+// Certyfikat można ograniczyć do jednego kontekstu, przekazując w CSR atrybut
+// `organizationalUnitName` (`OU`, OID: `2.5.4.11`) w formacie `{prefiks}-{identyfikator}`.
+// Ograniczenie jest opcjonalne – CSR bez atrybutu `OU` oznacza certyfikat bez ograniczenia
+// kontekstu.
+//
+// Dozwolone prefiksy i formaty identyfikatora:
+//
+//   - `nip` – NIP, wyrażenie regularne `^[1-9]((\d[1-9])|([1-9]\d))\d{7}$`, weryfikowana jest suma
+//     kontrolna NIP, np. `nip-5265877635`,
+//   - `internalid` – identyfikator wewnętrzny, wyrażenie regularne
+//     `^[1-9]((\d[1-9])|([1-9]\d))\d{7}-\d{5}$`, weryfikowana jest suma kontrolna NIP oraz suma
+//     kontrolna identyfikatora wewnętrznego, np. `internalid-1251292101-11110`,
+//   - `peppolid` – identyfikator dostawcy usług Peppol, wyrażenie regularne `^P[A-Z]{2}[0-9]{6}$`,
+//     np. `peppolid-PPL123456`.
+//
+// Zasady:
+//
+//   - wielkość liter w prefiksie nie ma znaczenia (`nip-`, `NIP-` i `Nip-` są równoważne); w
+//     wydanym certyfikacie prefiks jest zawsze zapisywany małymi literami,
+//   - identyfikator musi dokładnie pasować do wyrażenia regularnego – niedozwolone są dodatkowe
+//     znaki, w tym spacje,
+//   - CSR może zawierać co najwyżej jeden atrybut `OU`,
+//   - CSR nie może zawierać wielowartościowych RDN (kilku atrybutów w jednym RDN),
+//   - ograniczenie można wskazać wyłącznie dla kontekstu, w którym wnioskodawca posiada
+//     uprawnienia; ograniczenie do identyfikatora wewnętrznego jest dostępne wyłącznie przy
+//     uwierzytelnieniu NIP-em podmiotu, do którego należy identyfikator,
+//   - przy uwierzytelnieniu certyfikatem KSeF ograniczonym do kontekstu `OU` musi wskazywać ten sam
+//     kontekst,
+//   - przy uwierzytelnieniu pieczęcią dostawcy usług Peppol `OU` jest wymagane i musi wskazywać
+//     identyfikator tego dostawcy; certyfikatu typu `Offline` nie można ograniczyć do kontekstu
+//     `peppolid`.
+//
+// Informacja o ograniczeniu jest zwracana w polu `contextIdentifier` w odpowiedzi
+// `POST /certificates/query`.
+//
+//	Więcej informacji:
+//
+//	 - [Wysłanie wniosku certyfikacyjnego]
 //
 // Headers:
 //
@@ -4376,6 +4557,367 @@ func (c *Client) sendCollectiveIdentifiersQueryPost(ctx context.Context, request
 	}()
 
 	result, err := decodeCollectiveIdentifiersQueryPostResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// InternalIdsInternalIdPost invokes POST /internal-ids/{internalId} operation.
+//
+// # Metoda pozwala na zaktualizowanie nazwy jednostki identyfikatora wewnętrznego
+//
+// Headers:
+//
+// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+// formacie Problem Details (`application/problem+json`).
+//
+// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+//
+// POST /internal-ids/{internalId}
+func (c *Client) InternalIdsInternalIdPost(ctx context.Context, request OptInternalIdsInternalIdPostReq, params InternalIdsInternalIdPostParams) (InternalIdsInternalIdPostRes, error) {
+	res, err := c.sendInternalIdsInternalIdPost(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendInternalIdsInternalIdPost(ctx context.Context, request OptInternalIdsInternalIdPostReq, params InternalIdsInternalIdPostParams) (res InternalIdsInternalIdPostRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if value, ok := request.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [2]string
+	pathParts[0] = "/internal-ids/"
+	{
+		// Encode "internalId" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "internalId",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.InternalId))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeInternalIdsInternalIdPostRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityBearer(ctx, InternalIdsInternalIdPostOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"Bearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeInternalIdsInternalIdPostResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// InternalIdsPost invokes POST /internal-ids operation.
+//
+// Metoda pozwala na utworzenie identyfikatora wewnętrznego dla kontekstu NIP.
+//
+// Headers:
+//
+// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+// formacie Problem Details (`application/problem+json`).
+//
+// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+//
+// POST /internal-ids
+func (c *Client) InternalIdsPost(ctx context.Context, request OptInternalIdsPostReq) (InternalIdsPostRes, error) {
+	res, err := c.sendInternalIdsPost(ctx, request)
+	return res, err
+}
+
+func (c *Client) sendInternalIdsPost(ctx context.Context, request OptInternalIdsPostReq) (res InternalIdsPostRes, err error) {
+	// Validate request before sending.
+	if err := func() error {
+		if value, ok := request.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return res, errors.Wrap(err, "validate")
+	}
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/internal-ids"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeInternalIdsPostRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityBearer(ctx, InternalIdsPostOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"Bearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeInternalIdsPostResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// InternalIdsQueryPost invokes POST /internal-ids/query operation.
+//
+// Metoda pozwala na odczytanie listy identyfikatorów wewnętrznych zdefiniowanych dla kontekstu NIP.
+//
+// Odpowiedź może być filtrowana na podstawie następujących parametrów:
+//
+//   - id – wartość identyfikatora
+//   - name – nazwa jednostki wewnętrznej
+//
+// # Stronicowanie wyników
+//
+// Zapytanie zwraca jedną stronę wyników o rozmiarze określonym w parametrze pageSize.
+//
+//   - Jeżeli dostępna jest kolejna strona wyników, w odpowiedzi pojawi się `continuationToken`.
+//   - Aby pobrać kolejną stronę, należy ponownie wywołać zapytanie, przekazując otrzymany
+//     `continuationToken` w nagłówku `x-continuation-token`.
+//
+// Headers:
+//
+// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+// formacie Problem Details (`application/problem+json`).
+//
+// Sortowanie:
+//
+//   - id (Asc)
+//
+// Wymagane jedno z uprawnień: `Owner`, `SubunitManage`.
+//
+// POST /internal-ids/query
+func (c *Client) InternalIdsQueryPost(ctx context.Context, request OptQueryInternalIdsRequest, params InternalIdsQueryPostParams) (InternalIdsQueryPostRes, error) {
+	res, err := c.sendInternalIdsQueryPost(ctx, request, params)
+	return res, err
+}
+
+func (c *Client) sendInternalIdsQueryPost(ctx context.Context, request OptQueryInternalIdsRequest, params InternalIdsQueryPostParams) (res InternalIdsQueryPostRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/internal-ids/query"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "pageSize" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "pageSize",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.PageSize.Get(); ok {
+				return e.EncodeValue(conv.Int32ToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	r, err := ht.NewRequest(ctx, "POST", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+	if err := encodeInternalIdsQueryPostRequest(request, r); err != nil {
+		return res, errors.Wrap(err, "encode request")
+	}
+
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "x-continuation-token",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.XContinuationToken.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityBearer(ctx, InternalIdsQueryPostOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"Bearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeInternalIdsQueryPostResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -11495,6 +12037,93 @@ func (c *Client) sendTokensGet(ctx context.Context, params TokensGetParams) (res
 	return result, nil
 }
 
+// TokensLimitsGet invokes GET /tokens/limits operation.
+//
+// Zwraca informacje o limicie tokenów w bieżącym kontekście oraz liczbę tokenów, które można
+// jeszcze wygenerować.
+//
+// Do limitu wliczają się tokeny w statusach `Active`, `NotYetActive`, `Pending` i
+// `AwaitingApproval`.
+//
+// Headers:
+//
+// `X-Error-Format: problem-details` - ustawienie tego nagłówka powoduje zwracanie błędów w
+// formacie Problem Details (`application/problem+json`).
+//
+// Wymagane jedno z uprawnień: `CredentialsManage`, `CredentialsRead`.
+//
+// GET /tokens/limits
+func (c *Client) TokensLimitsGet(ctx context.Context) (TokensLimitsGetRes, error) {
+	res, err := c.sendTokensLimitsGet(ctx)
+	return res, err
+}
+
+func (c *Client) sendTokensLimitsGet(ctx context.Context) (res TokensLimitsGetRes, err error) {
+
+	u := uri.Clone(c.requestURL(ctx))
+	var pathParts [1]string
+	pathParts[0] = "/tokens/limits"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+
+			switch err := c.securityBearer(ctx, TokensLimitsGetOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"Bearer\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	resp, err := c.cfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer func() {
+		// Drain the body to EOF before closing, so the underlying
+		// connection can be reused by the Transport regardless of the
+		// response status code. See https://github.com/ogen-go/ogen/issues/1670.
+		_, _ = io.Copy(io.Discard, body)
+		_ = body.Close()
+	}()
+
+	result, err := decodeTokensLimitsGetResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // TokensPost invokes POST /tokens operation.
 //
 // Wycofanie: operacja jest przestarzała i zostanie wycofana 30.09.2027. Zastępuje ją nowa rewizja:
@@ -11505,7 +12134,7 @@ func (c *Client) sendTokensGet(ctx context.Context, params TokensGetParams) (res
 // Token może być generowany tylko w kontekście NIP lub identyfikatora wewnętrznego. Jest zwracany
 // tylko raz. Zaczyna być aktywny w momencie gdy jego status zmieni się na `Active`.
 //
-// Token wygenerowany od 07.11.2026 jest ważny przez 90 dni od momentu wygenerowania, o ile nie
+// Token wygenerowany od 08.11.2026 jest ważny przez 90 dni od momentu wygenerowania, o ile nie
 // zostanie wcześniej unieważniony.
 //
 // Headers:

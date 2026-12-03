@@ -89,6 +89,18 @@ type CollectiveIdentifiersQueryPostRes interface {
 	collectiveIdentifiersQueryPostRes()
 }
 
+type InternalIdsInternalIdPostRes interface {
+	internalIdsInternalIdPostRes()
+}
+
+type InternalIdsPostRes interface {
+	internalIdsPostRes()
+}
+
+type InternalIdsQueryPostRes interface {
+	internalIdsQueryPostRes()
+}
+
 type InvoicesExportsPostRes interface {
 	invoicesExportsPostRes()
 }
@@ -331,6 +343,10 @@ type TestdataTokensReferenceNumberExpireApprovalPostRes interface {
 
 type TokensGetRes interface {
 	tokensGetRes()
+}
+
+type TokensLimitsGetRes interface {
+	tokensLimitsGetRes()
 }
 
 type TokensPostRes interface {
