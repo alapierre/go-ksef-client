@@ -68,6 +68,7 @@ func responseAPIError(response any, exceptionStatus int) error {
 		result.cause = ErrUnauthorized
 	case *api.ForbiddenProblemDetails:
 		result = problemAPIError(http.StatusForbidden, v)
+		result.ReasonCode = v.ReasonCode
 		result.cause = ErrForbidden
 	case *api.GoneProblemDetails:
 		result = problemAPIError(http.StatusGone, v)
