@@ -84,6 +84,13 @@ func facadeOperations(ctx context.Context) []facadeOperation {
 				return c.GetKsefTokenStatusWithMetadata(ctx, tokenTestReference)
 			},
 		},
+		{name: "RevokeKsefToken", status: 204,
+			legacy: func(c *Client, _ *AuthFacade) (any, error) { return nil, c.RevokeKsefToken(ctx, tokenTestReference) },
+			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
+				meta, err := c.RevokeKsefTokenWithMetadata(ctx, tokenTestReference)
+				return nil, meta, err
+			},
+		},
 		{name: "ApproveKsefToken", status: 204,
 			legacy: func(c *Client, _ *AuthFacade) (any, error) { return nil, c.ApproveKsefToken(ctx, tokenTestReference) },
 			metadata: func(c *Client, _ *AuthFacade) (any, ResponseMetadata, error) {
@@ -326,6 +333,9 @@ func TestFacadeResponseErrors(t *testing.T) {
 						}
 						if apiErr.Status != tc.status || apiErr.Message != tc.message || !reflect.DeepEqual(apiErr.Details, tc.details) {
 							t.Fatalf("error = %#v", apiErr)
+						}
+						if tc.status == http.StatusForbidden && apiErr.ReasonCode != "missing-permissions" {
+							t.Fatalf("ReasonCode = %q", apiErr.ReasonCode)
 						}
 						assertJSONEqual(t, tc.body, apiErr.Body)
 						retry, present := apiErr.RetryAfter.Get()

@@ -72,6 +72,8 @@ type ApiError struct {
 	Details []ErrorDetail
 	Body    []byte // JSON of the decoded error body for diagnostics (not raw wire bytes)
 	Message string
+	// ReasonCode is the machine-readable reason from a KSeF HTTP 403 problem.
+	ReasonCode string
 	// RetryAfter is the Retry-After header in seconds. Get distinguishes absent from zero.
 	RetryAfter api.OptRetryAfter
 	cause      error

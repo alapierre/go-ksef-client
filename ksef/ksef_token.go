@@ -132,3 +132,25 @@ func (c *Client) ApproveKsefTokenWithMetadata(ctx context.Context, referenceNumb
 		return ResponseMetadata{}, responseAPIError(v, http.StatusBadRequest)
 	}
 }
+
+// RevokeKsefToken submits a revocation request for the given token.
+func (c *Client) RevokeKsefToken(ctx context.Context, referenceNumber string) error {
+	_, err := c.RevokeKsefTokenWithMetadata(ctx, referenceNumber)
+	return err
+}
+
+// RevokeKsefTokenWithMetadata is RevokeKsefToken with successful response headers.
+func (c *Client) RevokeKsefTokenWithMetadata(ctx context.Context, referenceNumber string) (ResponseMetadata, error) {
+	res, err := c.raw.TokensReferenceNumberDelete(ctx, api.TokensReferenceNumberDeleteParams{
+		ReferenceNumber: api.ReferenceNumber(referenceNumber),
+	})
+	if err != nil {
+		return ResponseMetadata{}, err
+	}
+	switch v := res.(type) {
+	case *api.TokensReferenceNumberDeleteNoContent:
+		return responseMetadata(v), nil
+	default:
+		return ResponseMetadata{}, responseAPIError(v, http.StatusBadRequest)
+	}
+}
