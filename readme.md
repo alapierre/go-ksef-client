@@ -429,6 +429,7 @@ the high-level helpers force-refresh public certificates and retry the operation
 Recommended APIs:
 
 - Use `WithKsefToken` or `WithKsefTokenResult` for token authentication.
+- Use `AuthFacade.InitWithKsefToken` to obtain the initial response and control when to poll and redeem tokens.
 - Use `OpenInteractiveSession(ctx, form, key, iv)` for online sessions.
 - Use `OpenBatchSession(ctx, form, key, iv, offline, batchFile)` for batch sessions.
 - Let `Client` use its default `EncryptionService`, or pass a shared/custom one with `WithEncryptionService`.
@@ -533,20 +534,15 @@ Token authentication with `WithKsefToken` already uses the recommended flow:
 tokens, err := ksef.WithKsefToken(ctx, authFacade, encryptor, token)
 ````
 
-If you use low-level token authentication directly, migrate from encrypted bytes only:
+To manage polling and redemption yourself, pass the challenge and plaintext token to `InitWithKsefToken`. It handles encryption and the single retry on KSeF error `21470`.
 
 ````go
-encryptedToken, err := encryptor.EncryptKsefTokenWithKeyID(ctx, token, challenge.Timestamp)
+challenge, err := authFacade.GetChallenge(ctx)
 if err != nil {
-    // handle error
+    return err
 }
 
-initResp, err := authFacade.AuthWithToken(
-    ctx,
-    challenge.Challenge,
-    encryptedToken.Data,
-    encryptedToken.PublicKeyID,
-)
+initResp, err := authFacade.InitWithKsefToken(ctx, encryptor, challenge, token)
 ````
 
 ### Initialization

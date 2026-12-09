@@ -124,6 +124,32 @@ func (c *AuthFacade) GetChallengeWithMetadata(ctx context.Context) (*api.Authent
 	}
 }
 
+// InitWithKsefToken starts authentication for a challenge returned by GetChallenge.
+// It encrypts the token and sends the corresponding publicKeyId. On KSeF error 21470
+// it refreshes the certificates, re-encrypts for the same challenge, and retries once.
+func (c *AuthFacade) InitWithKsefToken(ctx context.Context, encryptor *EncryptionService, challenge *api.AuthenticationChallengeResponse, token string) (*api.AuthenticationInitResponse, error) {
+	if challenge == nil {
+		return nil, fmt.Errorf("challenge is nil")
+	}
+	if encryptor == nil {
+		return nil, fmt.Errorf("encryptor is nil")
+	}
+	for attempt := 1; ; attempt++ {
+		encrypted, err := encryptor.EncryptKsefTokenWithKeyID(ctx, token, challenge.Timestamp)
+		if err != nil {
+			return nil, err
+		}
+		initResp, err := c.AuthWithToken(ctx, challenge.Challenge, encrypted.Data, encrypted.PublicKeyID)
+		if attempt == 2 || !IsPublicKeyRejectedError(err) {
+			return initResp, err
+		}
+		logger.Info("Public key rejected, refreshing encryption key")
+		if err := encryptor.ForceRefresh(ctx); err != nil {
+			return nil, err
+		}
+	}
+}
+
 // AuthWithToken starts token-based authentication with an already encrypted token.
 // Pass publicKeyID when the encrypted token was created with EncryptKsefTokenWithKeyID.
 func (c *AuthFacade) AuthWithToken(ctx context.Context, challenge api.Challenge, encryptedTokenBytes []byte, publicKeyID ...[]byte) (*api.AuthenticationInitResponse, error) {
