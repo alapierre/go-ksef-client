@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,8 +41,9 @@ func TestInitWithKsefToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	certID := sha256.Sum256(der)
 	certs, err := json.Marshal([]api.PublicKeyCertificate{{
-		Certificate: der, CertificateId: newID, PublicKeyId: newID,
+		Certificate: der, CertificateId: certID[:], PublicKeyId: newID,
 		ValidFrom: cert.NotBefore, ValidTo: cert.NotAfter,
 		Usage: []api.PublicKeyCertificateUsage{api.PublicKeyCertificateUsageKsefTokenEncryption},
 	}})
@@ -58,6 +60,7 @@ func TestInitWithKsefToken(t *testing.T) {
 		{"accepted", []int{0}, 0, 0},
 		{"rotated", []int{21470, 0}, 0, 0},
 		{"rejected_twice", []int{21470, 21470}, 0, 21470},
+		{"retry_failed", []int{21470, 21111}, 0, 21111},
 		{"invalid_challenge", []int{21111}, 0, 21111},
 		{"refresh_failed", []int{21470}, 21405, 21405},
 	} {
@@ -114,6 +117,8 @@ func TestInitWithKsefToken(t *testing.T) {
 			}
 			enc, err := NewEncryptionService(Test, httpClient, WithPreloadedKeys(PreloadedKeys{
 				TokenRSAPub: &oldKey.PublicKey, TokenPublicKeyID: oldID, TokenValidTo: cert.NotAfter,
+				// Both caches are valid, so only a forced refresh should fetch certificates.
+				SymmetricRSAPub: &oldKey.PublicKey, SymmetricValidTo: cert.NotAfter,
 			}))
 			if err != nil {
 				t.Fatal(err)
@@ -122,6 +127,9 @@ func TestInitWithKsefToken(t *testing.T) {
 			res, err := auth.InitWithKsefToken(ctx, enc, challenge, token)
 			if attempts != len(tc.authCodes) {
 				t.Fatalf("authentication attempts = %d, want %d", attempts, len(tc.authCodes))
+			}
+			if tc.authCodes[0] == 21470 && refreshes != 1 {
+				t.Fatalf("certificate refreshes = %d, want 1", refreshes)
 			}
 			if tc.wantErrCode != 0 {
 				var apiErr *ApiError
@@ -139,6 +147,15 @@ func TestInitWithKsefToken(t *testing.T) {
 
 func TestWithKsefTokenResultRedeemsInitializedToken(t *testing.T) {
 	const ref = "20250514-AU-2DFC46C000-3AC6D5877F-D4"
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyID := sha256.Sum256(spki)
 	var paths []string
 	httpClient := &http.Client{Transport: testRoundTripper(func(r *http.Request) (*http.Response, error) {
 		paths = append(paths, r.URL.Path)
@@ -146,9 +163,18 @@ func TestWithKsefTokenResultRedeemsInitializedToken(t *testing.T) {
 		case "/v2/auth/challenge":
 			return testJSONResponse(200, "application/json", `{"challenge":"20250514-CR-226FB7B000-3ACF9BE4C0-10","timestamp":"2026-07-01T12:00:00Z","timestampMs":1782907200000,"clientIp":"127.0.0.1"}`), nil
 		case "/v2/auth/ksef-token":
+			var body struct {
+				PublicKeyID string `json:"publicKeyId"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			if want := base64.StdEncoding.EncodeToString(keyID[:]); body.PublicKeyID != want {
+				t.Fatalf("publicKeyId = %q, want %q", body.PublicKeyID, want)
+			}
 			return testJSONResponse(202, "application/json", `{"referenceNumber":"`+ref+`","authenticationToken":{"token":"auth-token","validUntil":"2026-07-01T12:00:00Z"}}`), nil
-		case "/v2/auth/" + ref:
-			return testJSONResponse(200, "application/json", `{"startDate":"2026-07-01T00:00:00Z","authenticationMethod":"Token","authenticationMethodInfo":{"category":"Token","code":"Token","displayName":"Token KSeF"},"status":{"code":200,"description":"success"}}`), nil
+		case "/v2/auth/rev2/" + ref:
+			return authRev2Response(facadePollSuccess), nil
 		case "/v2/auth/token/redeem":
 			return testJSONResponse(200, "application/json", `{"accessToken":{"token":"access","validUntil":"2026-07-01T12:00:00Z"},"refreshToken":{"token":"refresh","validUntil":"2026-07-02T12:00:00Z"}}`), nil
 		default:
@@ -160,12 +186,8 @@ func TestWithKsefTokenResultRedeemsInitializedToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
 	enc, err := NewEncryptionService(Test, httpClient, WithPreloadedKeys(PreloadedKeys{
-		TokenRSAPub: &key.PublicKey, TokenPublicKeyID: bytes.Repeat([]byte{1}, 32), TokenValidTo: time.Now().Add(time.Hour),
+		TokenRSAPub: &key.PublicKey, TokenValidTo: time.Now().Add(time.Hour),
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -177,7 +199,7 @@ func TestWithKsefTokenResultRedeemsInitializedToken(t *testing.T) {
 	if res.ReferenceNumber != ref || res.Tokens.AccessToken.Token != "access" || res.Tokens.RefreshToken.Token != "refresh" {
 		t.Fatalf("unexpected auth result: %#v", res)
 	}
-	if !slices.Equal(paths, []string{"/v2/auth/challenge", "/v2/auth/ksef-token", "/v2/auth/" + ref, "/v2/auth/token/redeem"}) {
+	if !slices.Equal(paths, []string{"/v2/auth/challenge", "/v2/auth/ksef-token", "/v2/auth/rev2/" + ref, "/v2/auth/token/redeem"}) {
 		t.Fatalf("unexpected requests: %v", paths)
 	}
 }

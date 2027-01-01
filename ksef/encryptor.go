@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/x509"
 	"fmt"
 	"net/http"
 	"sync"
@@ -136,6 +137,15 @@ func (s *EncryptionService) EncryptKsefTokenWithKeyID(ctx context.Context, ksefT
 	pubKey, publicKeyID, err := s.GetPublicKeyWithIDFor(ctx, api.PublicKeyCertificateUsageKsefTokenEncryption)
 	if err != nil {
 		return EncryptedPayload{}, fmt.Errorf("nie można pobrać klucza publicznego (token): %w", err)
+	}
+	if len(publicKeyID) == 0 {
+		// Preloaded keys may lack the KSeF selector, defined as SHA-256 of DER SubjectPublicKeyInfo.
+		spki, err := x509.MarshalPKIXPublicKey(pubKey)
+		if err != nil {
+			return EncryptedPayload{}, fmt.Errorf("nie można wyznaczyć publicKeyId (token): %w", err)
+		}
+		id := sha256.Sum256(spki)
+		publicKeyID = id[:]
 	}
 	timestampMs := timestamp.UnixMilli()
 	payload := fmt.Sprintf("%s|%d", ksefToken, timestampMs)

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -157,8 +158,9 @@ func TestExportFiltersPreserveJSON(t *testing.T) {
 	}
 }
 
-func TestAuthWaitAndRedeemGeneratedStatus(t *testing.T) {
+func TestAuthWaitAndRedeemPollsRev2(t *testing.T) {
 	const ref = "20250514-AU-2DFC46C000-3AC6D5877F-D4"
+	const poll = "/v2/auth/rev2/" + ref
 	var paths []string
 	c := newTestClient(t, func(r *http.Request) (*http.Response, error) {
 		paths = append(paths, r.URL.Path)
@@ -166,8 +168,14 @@ func TestAuthWaitAndRedeemGeneratedStatus(t *testing.T) {
 			t.Fatal("wrong auth token")
 		}
 		switch r.URL.Path {
-		case "/v2/auth/" + ref:
-			return testJSONResponse(200, "application/json", `{"startDate":"2026-07-01T00:00:00Z","authenticationMethod":"Token","authenticationMethodInfo":{"category":"Token","code":"Token","displayName":"Token KSeF"},"status":{"code":200,"description":"success"}}`), nil
+		case poll:
+			if r.Method != http.MethodGet {
+				t.Fatalf("unexpected status request method %s", r.Method)
+			}
+			if len(paths) == 1 {
+				return authRev2Response(`"code":100,"description":"pending"`), nil
+			}
+			return authRev2Response(facadePollSuccess), nil
 		case "/v2/auth/token/redeem":
 			return testJSONResponse(200, "application/json", `{"accessToken":{"token":"access","validUntil":"2026-07-01T12:00:00Z"},"refreshToken":{"token":"refresh","validUntil":"2026-07-02T12:00:00Z"}}`), nil
 		default:
@@ -182,7 +190,7 @@ func TestAuthWaitAndRedeemGeneratedStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.AccessToken.Token != "access" || result.RefreshToken.Token != "refresh" || len(paths) != 2 {
+	if result.AccessToken.Token != "access" || result.RefreshToken.Token != "refresh" || !slices.Equal(paths, []string{poll, poll, "/v2/auth/token/redeem"}) {
 		t.Fatalf("result = %#v, paths = %v", result, paths)
 	}
 }

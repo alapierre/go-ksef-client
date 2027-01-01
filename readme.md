@@ -15,6 +15,8 @@ This project is actively used in production environments (70+ commercial deploym
 
 The client provides high-level operations for authentication, invoice submission and retrieval, batch processing, invoice export, collective identifiers and QR verification links. It does not yet expose every KSeF API operation through its facades.
 
+See the [SDK changelog](CHANGELOG.md) for release notes.
+
 ## Supported features
 
 - **Authentication** — KSeF Token and XAdES authentication, including KSeF certificates, qualified electronic signatures and qualified electronic seals through `github.com/alapierre/godss`; waiting for authentication to complete, redeeming and refreshing tokens, and closing authentication sessions.
@@ -80,6 +82,14 @@ continues to work through caller-added wrapping. Keyed `ApiError` literals remai
 compatible; positional literals must be converted to keyed literals.
 The standalone `HandleAPIError` keeps status zero because an `ExceptionResponse`
 alone does not carry an HTTP status; each facade operation supplies its status.
+
+### Authentication status
+
+Starting with v1.2.1, `AuthWaitAndRedeem` and `AuthWaitAndRedeemWithMetadata`
+poll `GET /auth/rev2/{referenceNumber}` for both KSeF token and XAdES authentication.
+This addresses warning `dep-001`. MF [supports the previous operation until 15 June 2027](https://github.com/CIRFMF/ksef-api/blob/main/api-changelog.md#wersja-2100).
+Callers using the facade need no changes. Status `100` keeps polling at the requested
+interval, and `200` triggers `POST /auth/token/redeem`. Cancel the context to stop polling.
 
 When KSeF reports a terminal authentication failure in the polling response,
 `AuthWaitAndRedeem` and `AuthWaitAndRedeemWithMetadata` return a
@@ -418,13 +428,19 @@ This affects:
 
 - `POST /auth/ksef-token`,
 - `POST /sessions/online`,
-- `POST /sessions/batch`.
-
-`/invoices/exports` also requires this selector in KSeF, but this client does not currently expose invoice exports.
+- `POST /sessions/batch`,
+- `POST /invoices/exports`.
 
 The library now selects the currently valid certificate for each usage. If more than one valid certificate exists for a usage, 
 it uses the one with the latest `validFrom`. When KSeF returns error `21470` ("unknown or withdrawn key"), 
 the high-level helpers force-refresh public certificates and retry the operation once with the newly selected key.
+
+For token authentication (warning `ate-001`), `WithKsefTokenResult` and `WithKsefToken`
+use `AuthFacade.InitWithKsefToken`. It sends the encryption key's `publicKeyId` with
+each request. After `21470`, it refreshes the certificates and encrypts the token
+again with the selected key, keeping the original challenge and timestamp.
+If the refresh or the single retry fails, the caller receives that error.
+See the [MF guide to public key rotation](https://github.com/CIRFMF/ksef-api/blob/main/bezpieczenstwo/klucze-publiczne-do-szyfrowania.md).
 
 Recommended APIs:
 
@@ -446,9 +462,9 @@ Lower-level APIs kept for custom integrations:
 
 ### Migration guide
 
-This release changes the public `Client` session API. Session-opening methods now accept the raw AES key and IV instead of a prebuilt `api.EncryptionInfo`, because the client must be able to re-encrypt the symmetric key after refreshing KSeF public certificates.
+Since v0.8.0, `Client` session-opening methods accept the raw AES key and IV so the client can re-encrypt the symmetric key after refreshing KSeF public certificates.
 
-Opening an online session before this release:
+Opening an online session before v0.8.0
 
 ````go
 encryptedKey, err := encryptor.EncryptSymmetricKey(ctx, key)
@@ -499,7 +515,7 @@ client, err := ksef.NewClient(
 )
 ````
 
-Opening a batch session before this release:
+Opening a batch session before v0.8.0
 
 ````go
 encryptedKey, err := encryptor.EncryptSymmetricKey(ctx, batchResult.AESKey)
@@ -576,7 +592,8 @@ enc, err := ksef.NewEncryptionService(
         // TokenRSAPub:     tokenPub,
         // SymmetricRSAPub: symPub,
 
-        // Required when preloading keys for requests that need publicKeyId.
+        // Token encryption derives a missing ID from the public key's DER
+        // SubjectPublicKeyInfo using SHA-256. Supply the symmetric key ID explicitly.
         // TokenPublicKeyID:     tokenPublicKeyID,
         // SymmetricPublicKeyID: symPublicKeyID,
 

@@ -249,7 +249,7 @@ func (c *AuthFacade) AuthWaitAndRedeemWithMetadata(ctx context.Context, authResp
 		return nil, ResponseMetadata{}, err
 	}
 
-	params := api.AuthReferenceNumberGetParams{
+	params := api.AuthRev2ReferenceNumberGetParams{
 		ReferenceNumber: authResp.GetReferenceNumber(),
 	}
 
@@ -259,13 +259,13 @@ func (c *AuthFacade) AuthWaitAndRedeemWithMetadata(ctx context.Context, authResp
 			return nil, ResponseMetadata{}, ctx.Err()
 
 		case <-time.After(pollEvery):
-			res, err := cli.AuthReferenceNumberGet(ctx, params)
+			res, err := cli.AuthRev2ReferenceNumberGet(ctx, params)
 			if err != nil {
-				return nil, ResponseMetadata{}, fmt.Errorf("APIV2AuthReferenceNumberGet: %w", err)
+				return nil, ResponseMetadata{}, fmt.Errorf("APIV2AuthRev2ReferenceNumberGet: %w", err)
 			}
 
 			switch v := res.(type) {
-			case *api.AuthenticationOperationStatusResponseHeaders:
+			case *api.AuthenticationOperationStatusResponseRev2Headers:
 				status := v.Response.GetStatus()
 				switch status.Code {
 				case 100: // w toku – kolejna pętla

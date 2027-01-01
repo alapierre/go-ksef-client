@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"reflect"
 	"strconv"
-	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +19,18 @@ import (
 )
 
 const facadeTestRef = "20250625-SO-2C3E6C8000-B675CF5D68-07"
-const facadePollSuccess = `{"startDate":"2026-07-01T00:00:00Z","authenticationMethod":"Token","authenticationMethodInfo":{"category":"Token","code":"Token","displayName":"Token KSeF"},"status":{"code":200,"description":"success"}}`
+const facadePollSuccess = `"code":200,"description":"success"`
+
+func authRev2Response(statusFields string) *http.Response {
+	return testJSONResponse(200, "application/json", `{
+		"startDate":"2026-07-01T00:00:00Z",
+		"authenticationMethodInfo":{
+			"category":{"code":"Token","rawCode":"Token","displayName":"Token"},
+			"code":"Token","displayName":"Token KSeF"
+		},
+		"status":{`+statusFields+`}
+	}`)
+}
 
 type facadeOperation struct {
 	name              string
@@ -370,8 +380,8 @@ func TestFacadeSuccessfulMetadataAndLegacyAPI(t *testing.T) {
 				calls := 0
 				c := newTestClient(t, func(r *http.Request) (*http.Response, error) {
 					calls++
-					if op.name == "AuthWaitAndRedeem" && r.URL.Path == "/v2/auth/"+facadeTestRef {
-						response := testJSONResponse(200, "application/json", facadePollSuccess)
+					if op.name == "AuthWaitAndRedeem" && r.URL.Path == "/v2/auth/rev2/"+facadeTestRef {
+						response := authRev2Response(facadePollSuccess)
 						response.Header.Set("X-System-Warning", "poll warning")
 						return response, nil
 					}
@@ -501,19 +511,26 @@ func TestAuthWaitReturnsAuthStatusError(t *testing.T) {
 			AuthStatusError{Code: 415, Description: "failed", Details: []string{"Brak przypisanych uprawnień", "second detail"}},
 			"uwierzytelnianie zakończone kodem 415 (failed): Brak przypisanych uprawnień; second detail"},
 		{"absent", `"code":415,"description":"failed"`, AuthStatusError{Code: 415, Description: "failed"}, "uwierzytelnianie zakończone kodem 415 (failed)"},
+		{"expired token", `"code":450,"description":"failed","details":["Token poza okresem ważności"]`,
+			AuthStatusError{Code: 450, Description: "failed", Details: []string{"Token poza okresem ważności"}},
+			"uwierzytelnianie zakończone kodem 450 (failed): Token poza okresem ważności"},
 		{"null", `"code":460,"description":"certificate error","details":null`, AuthStatusError{Code: 460, Description: "certificate error"}, "uwierzytelnianie zakończone kodem 460 (certificate error)"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newTestClient(t, func(r *http.Request) (*http.Response, error) {
-				if r.Method != http.MethodGet || r.URL.Path != "/v2/auth/"+facadeTestRef {
+				if r.Method != http.MethodGet || r.URL.Path != "/v2/auth/rev2/"+facadeTestRef {
 					t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 				}
-				body := strings.Replace(facadePollSuccess, `"code":200,"description":"success"`, tc.statusJSON, 1)
-				return testJSONResponse(200, "application/json", body), nil
+				response := authRev2Response(tc.statusJSON)
+				response.Header.Set("X-System-Warning", "poll warning")
+				return response, nil
 			})
 			a := &AuthFacade{raw: c.raw, httpClient: c.httpClient, env: Test}
 			init := &api.AuthenticationInitResponse{ReferenceNumber: api.ReferenceNumber(facadeTestRef), AuthenticationToken: api.AuthenticationInitResponseAuthenticationToken{Token: "auth-token"}}
-			_, err := a.AuthWaitAndRedeem(context.Background(), init, time.Nanosecond)
+			tokens, metadata, err := a.AuthWaitAndRedeemWithMetadata(context.Background(), init, time.Nanosecond)
+			if tokens != nil || metadata != (ResponseMetadata{}) {
+				t.Fatalf("unexpected tokens or metadata on failure: %v, %#v", tokens, metadata)
+			}
 			var status *AuthStatusError
 			if !errors.As(fmt.Errorf("authenticate: %w", err), &status) || !reflect.DeepEqual(*status, tc.want) {
 				t.Fatalf("status = %#v, want %#v (err = %v)", status, tc.want, err)
@@ -560,8 +577,8 @@ func TestAuthRedemptionRateLimit(t *testing.T) {
 	calls := 0
 	c := newTestClient(t, func(r *http.Request) (*http.Response, error) {
 		calls++
-		if r.URL.Path == "/v2/auth/"+facadeTestRef {
-			return testJSONResponse(200, "application/json", facadePollSuccess), nil
+		if r.URL.Path == "/v2/auth/rev2/"+facadeTestRef {
+			return authRev2Response(facadePollSuccess), nil
 		}
 		response := testJSONResponse(429, "application/json", `{"status":{"code":429,"description":"Try later","details":[]}}`)
 		response.Header.Set("Retry-After", "0")
