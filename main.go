@@ -8,12 +8,9 @@ import (
 
 	"github.com/alapierre/go-ksef-client/ksef"
 	"github.com/alapierre/go-ksef-client/ksef/util"
-	"github.com/sirupsen/logrus"
 )
 
 func main() {
-
-	logrus.SetLevel(logrus.DebugLevel)
 
 	nip := util.GetEnvOrFailed("KSEF_NIP")
 	token := util.GetEnvOrFailed("KSEF_TOKEN")
@@ -41,14 +38,15 @@ func main() {
 		panic(err)
 	}
 
-	fmt.Println(tokens.AccessToken.Token)
-	fmt.Println(tokens.RefreshToken.Token)
+	fmt.Println("Access token expires at", tokens.AccessToken.ValidUntil)
 
-	refreshToken, err := authFacade.RefreshToken(ctx, tokens.RefreshToken.Token)
+	access, err := authFacade.RefreshToken(ctx, tokens.RefreshToken.Token)
 	if err != nil {
 		panic(err)
 	}
 
-	fmt.Println(refreshToken.GetToken())
-	fmt.Println("Refreshed")
+	fmt.Println("Refreshed access token expires at", access.ValidUntil)
+	if err := authFacade.CloseAuthSession(ctx, access.Token); err != nil {
+		panic(err)
+	}
 }

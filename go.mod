@@ -5,7 +5,7 @@ go 1.27
 toolchain go1.27.5
 
 require (
-	github.com/alapierre/godss v0.0.6
+	github.com/alapierre/godss v0.1.0
 	github.com/beevik/etree v1.8.1
 	github.com/go-faster/errors v0.8.0
 	github.com/go-faster/jx v1.2.0
@@ -25,7 +25,7 @@ require (
 	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/russellhaering/goxmldsig v1.6.0 // indirect
+	github.com/russellhaering/goxmldsig v1.6.2 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/yuin/goldmark v1.8.7 // indirect
